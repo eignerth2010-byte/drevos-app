@@ -2,6 +2,7 @@ import ExpoModulesCore
 import WatchConnectivity
 import ActivityKit
 import Foundation
+import UIKit
 
 private func validCloudSession(_ text: String) throws -> String {
     guard text.utf8.count <= 4096, let data=text.data(using:.utf8),
@@ -84,5 +85,12 @@ public final class DrevosCompanionModule:Module {
         AsyncFunction("stopLiveActivity"){() async in await LiveDisplay.shared.stop()}
         AsyncFunction("configureCarAccess"){(_:String) in}
         AsyncFunction("clearCarAccess"){}
+        AsyncFunction("copyMaintenanceCode"){(text:String) async -> Bool in
+            guard text.range(of:"^DVS1-[0-9A-HJKMNP-TV-Z-]{39}$",options:.regularExpression) != nil else{return false}
+            return await MainActor.run {
+                UIPasteboard.general.setItems([["public.utf8-plain-text":text]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(900)])
+                return true
+            }
+        }
     }
 }
