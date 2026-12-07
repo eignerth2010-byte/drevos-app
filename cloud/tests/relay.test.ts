@@ -7,7 +7,33 @@ afterAll(async()=>{await mf?.dispose();});
 function next(ws:any):Promise<any>{return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No message')),2000);ws.addEventListener('message',(e:any)=>{clearTimeout(timer);resolve(JSON.parse(e.data));},{once:true});});}
 async function socket(room:string){const response=await mf.dispatchFetch('http://localhost/v1/rooms/'+room+'/socket',{headers:{Upgrade:'websocket'}});if(response.status!==101)throw Error('Relay upgrade failed: '+response.status+' '+await response.text());const ws=response.webSocket!;ws.accept();return ws;}
 async function hello(ws:any,role:string,auth:string){const response=next(ws);ws.send(JSON.stringify({type:'hello',role,auth}));return response;}
+async function networkSocket(room:string){
+  const url=new URL(await mf.ready);url.protocol='ws:';url.pathname='/v1/rooms/'+room+'/socket';
+  const ws=new WebSocket(url);
+  await new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('WebSocket open timed out')),3000);ws.addEventListener('open',()=>{clearTimeout(timeout);resolve();},{once:true});ws.addEventListener('error',()=>{clearTimeout(timeout);reject(Error('WebSocket open failed'));},{once:true});});
+  return ws;
+}
+
 describe('blind live relay',()=>{
+  it('reschedules unauthenticated peers opened after the first alarm was set',async()=>{
+    const room='20'.repeat(16),auth='af'.repeat(32),device=await networkSocket(room);
+    await hello(device,'device',auth);
+    const first=await networkSocket(room);
+    await new Promise(resolve=>setTimeout(resolve,2600));
+    const later=await networkSocket(room);
+    // Start the local WebSocket transport with a ping; this does not authenticate.
+    later.send('ping');
+    const closed=new Promise<void>((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(Error('Later unauthenticated socket outlived its handshake deadline')),9000);
+      later.addEventListener('close',()=>{clearTimeout(timeout);resolve();},{once:true});
+    });
+    try{
+      await closed;
+      const app=await networkSocket(room);
+      expect(await hello(app,'app',auth)).toEqual({type:'ready',deviceOnline:true});
+      app.close();
+    }finally{first.close();later.close();device.close();}
+  },15000);
   it('expires support rooms without changing a normal oven room',async()=>{
     const auth='ac'.repeat(32),room='05'.repeat(16),device=await socket(room);
     const ready=next(device),expiresAt=Math.floor(Date.now()/1000)+2;
