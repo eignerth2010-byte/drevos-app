@@ -7,6 +7,17 @@ on:
         description: Compile the unsigned iPhone app on a hosted Mac
         type: boolean
         default: true
+      build_android:
+        description: Compile the Android phone app
+        type: boolean
+        default: true
+      ios_runner:
+        description: Standard hosted Mac (choose the other pool if allocation fails)
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-26
       android_emulator:
         description: Build Android for an x86_64 emulator instead of ARM phones
         type: boolean
@@ -66,7 +77,7 @@ jobs:
           retention-days: 14
 
   android:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -108,7 +119,7 @@ jobs:
   ios:
     if: github.event_name == 'workflow_dispatch' && inputs.build_ios
     needs: check
-    runs-on: macos-26
+    runs-on: ${{ inputs.ios_runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
