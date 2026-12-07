@@ -89,3 +89,5 @@ Use `chamber` for the chamber probe. Adoption saves `temperature_registers` in `
 | No oven readings | Check cable, oven power and gateway. Only one service may own the serial port. |
 
 PC supporters can also use `drevos-maintenance connect` from the Python package. It prompts for the private code without echo. Non-interactive repairs use private `--code-file` and `--command-file` inputs. Writes are sent once, with no automatic retry after uncertain network results.
+
+The updater stops if heating, smoke, timer or automatic mode is reported active. Run it again after the process ends.

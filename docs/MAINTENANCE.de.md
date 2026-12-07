@@ -91,3 +91,5 @@ Für die Kammer `core` durch `chamber` ersetzen. Die Übernahme ändert `tempera
 | Ofenwerte fehlen | Kabel, Ofenversorgung und Gateway prüfen. Nur ein Dienst darf die serielle Schnittstelle verwenden. |
 
 Für Wartende mit PC kann das Python-Paket zusätzlich `drevos-maintenance connect` bereitstellen. Der Code wird verdeckt abgefragt, nicht als Befehlsargument übergeben. Nicht interaktive Reparaturen verwenden `--code-file` und `--command-file` mit privaten lokalen Dateien; ein Schreibauftrag wird genau einmal abgeschickt.
+
+Der Updatehelfer bricht bei gemeldeter aktiver Heizung, Rauch, Timer oder Automatik ab. Nach Ende des Vorgangs erneut ausführen.
