@@ -14,11 +14,15 @@ const RELEASE_NOTES = {
   common: {
     de: [
       "Die Neuerungenübersicht zeigt nur die Hinweise für deine App-Plattform und gemeinsame Änderungen.",
-      "Vorhandene Rezepte und manuelle Phasenstarts bleiben erhalten. Kein Pi-Update erforderlich.",
+      "Fernwartung im Gerät-Tab: zeitlich begrenzten Vollzugriff aktivieren, privaten Wartungscode teilen und jederzeit beenden. Ohne zusätzliches Konto oder VPN.",
+      "Displayvergleich für alle unterstützten Werte und Suche der tatsächlichen Temperaturen in D300–D319. Nur eindeutig bestätigte Leseadressen werden übernommen; keine automatische Ofen-Schreibfreigabe.",
+      "Für Fernwartung und Werteprüfung den Pi einmalig aktualisieren. Rezepte und manuelle Phasenstarts bleiben erhalten.",
     ],
     en: [
       "Release notes show only changes for your app platform and shared changes.",
-      "Existing recipes and manual phase starts are retained. No Pi update is needed.",
+      "Remote maintenance in Device: enable temporary full access, share the private support code and end access at any time. No additional account or VPN.",
+      "Compare all supported readings with the display and find actual temperatures in D300–D319. Only uniquely confirmed read addresses are adopted; oven write permission is not enabled automatically.",
+      "Update the Pi once for maintenance and verification. Recipes and manual phase starts are retained.",
     ],
   },
   android: {

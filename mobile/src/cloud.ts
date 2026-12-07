@@ -238,12 +238,26 @@ export class CloudTransport {
     if (url.origin !== this.session.url) throw new ConnectionError("server");
     let result: any;
     const signal = init.signal ?? undefined;
-    if (method === "GET" && ["/api/v1/info", "/api/v1/state"].includes(path))
+    if (
+      method === "GET" &&
+      ["/api/v1/info", "/api/v1/state", "/api/v1/maintenance"].includes(path)
+    )
       result = await this.rpc(
-        { type: "read", resource: path.endsWith("info") ? "info" : "state" },
+        { type: "read", resource: path.split("/").pop() },
         signal,
       );
-    else if (method === "POST" && path === "/api/v1/command") {
+    else if (method === "POST" && path === "/api/v1/maintenance") {
+      const prepared = await this.rpc(
+        { type: "maintenance-prepare", payload: JSON.parse(String(init.body)) },
+        signal,
+      );
+      if (typeof prepared?.ticket !== "string")
+        throw new ConnectionError("server");
+      result = await this.rpc(
+        { type: "maintenance-execute", ticket: prepared.ticket },
+        signal,
+      );
+    } else if (method === "POST" && path === "/api/v1/command") {
       const command = JSON.parse(String(init.body));
       // A fresh, short-lived, one-use Pi ticket authorizes exactly this command.
       const prepared = await this.rpc({ type: "prepare", command }, signal);
