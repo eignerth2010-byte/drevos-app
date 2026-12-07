@@ -1,6 +1,9 @@
 package at.eignerth.drevos.companion
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.PersistableBundle
 import android.content.pm.PackageManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -108,6 +111,14 @@ class DrevosCompanionModule: Module() {
     }
     AsyncFunction("clearCarAccess") {
       appContext.reactContext?.let { if(!isWatch(it))PairingVault.clear(it) }
+    }
+    AsyncFunction("copyMaintenanceCode") { code:String ->
+      require(code.matches(Regex("^DVS1-(?:[0-9A-HJKMNP-TV-Z]{4}-){7}[0-9A-HJKMNP-TV-Z]{4}$")))
+      val context=appContext.reactContext ?: error("App unavailable")
+      val clip=ClipData.newPlainText("Drevos Fernwartung",code)
+      clip.description.extras=PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
+      (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+      true
     }
     AsyncFunction("startLiveActivity") { false }
     AsyncFunction("stopLiveActivity") { Unit }
