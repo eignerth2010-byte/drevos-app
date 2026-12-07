@@ -95,8 +95,15 @@ export class OvenRoom extends DurableObject<Env> {
   webSocketError(ws:WebSocket){this.webSocketClose(ws,1001);}
   async alarm(){
     if(await this.expireIfNeeded())return;
-    for(const ws of this.ctx.getWebSockets()){const a=ws.deserializeAttachment() as Attachment;if(!a?.authenticated&&Date.now()-a.opened>=5000)close(ws);}
     const expires=await this.ctx.storage.get<number>('supportExpiresAt');
-    if(expires)await this.ctx.storage.setAlarm(expires);
+    let next=expires??Infinity;
+    for(const ws of this.ctx.getWebSockets()){
+      const a=ws.deserializeAttachment() as Attachment;
+      if(!a?.authenticated){
+        if(!a||Date.now()-a.opened>=5000)close(ws);
+        else next=Math.min(next,a.opened+6000);
+      }
+    }
+    if(Number.isFinite(next))await this.ctx.storage.setAlarm(next);
   }
 }
