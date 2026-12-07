@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": "0.6.0",
-  "versionCode": 7,
-  "downloadUrl": "https://github.com/eignerth2010-byte/drevos-app/releases/download/v0.6.0-preview.1/Drevos-Android-0.6.0-ARM.apk",
-  "sha256": "ab4bf82c0e61fa72cda501c87e0615d2e377106f8599704dcb42e57f5d530a5e"
+  "version": "0.7.0",
+  "versionCode": 8,
+  "downloadUrl": "https://github.com/eignerth2010-byte/drevos-app/releases/download/v0.7.0-preview.1/Drevos-Android-0.7.0-ARM.apk",
+  "sha256": "d8b40f6ae48641044f936a0f243ab31996b3df5a86475f42c05d2514dcad429b"
 }
