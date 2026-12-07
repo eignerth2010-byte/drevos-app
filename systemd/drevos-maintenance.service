@@ -1,0 +1,24 @@
+[Unit]
+Description=Drevos owner-activated temporary full-system maintenance
+After=network-online.target drevos-gateway.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=drevos-maintenance
+ExecStart=/opt/drevos/current/.venv/bin/drevos-maintenance serve
+Restart=always
+RestartSec=3
+RuntimeDirectory=drevos-maintenance
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+StateDirectory=drevos-maintenance
+StateDirectoryMode=0700
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+# Full system access is intentionally available only after an explicit owner grant.
+# No externally listening network port; owner control uses a protected UNIX socket.
+
+[Install]
+WantedBy=multi-user.target
