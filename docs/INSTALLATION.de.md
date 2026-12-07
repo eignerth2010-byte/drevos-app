@@ -1,5 +1,7 @@
 # Einfach starten – Pi und Drevos-App installieren
 
+**Bereits installiert?** [Pi aktualisieren, Fernwartung einschalten und Displaywerte prüfen](MAINTENANCE.de.md). Der neue Kurzbefehl lautet `sudo drevos-update`; ältere Installationen benötigen zuerst die dort beschriebene einmalige Vorbereitung.
+
 **Home Assistant funktioniert bereits? [Den vorhandenen Pi für die App weiterverwenden](HA-UND-APP.de.md#a-home-assistant-funktioniert-schon-die-app-soll-dazukommen).** Für gemeinsamen Betrieb: [HA und App – was brauche ich zusätzlich?](HA-UND-APP.de.md)
 
 [English](INSTALLATION.en.md) · [Materialliste mit Pi-Modellen und Kabel](HARDWARE.md) · [Zur Projektstartseite](../README.md)

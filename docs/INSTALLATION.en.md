@@ -1,5 +1,7 @@
 # Easy setup – install the Pi software and Drevos app
 
+**Already installed?** [Update the Pi, enable maintenance and compare display readings](MAINTENANCE.en.md). The new short command is `sudo drevos-update`; older installations need the one-time bootstrap described there first.
+
 **Home Assistant already works? [Reuse its Pi and add the app](HA-UND-APP.en.md#a-home-assistant-works-add-the-app).** For either direction: [HA and app – what else is needed?](HA-UND-APP.en.md)
 
 [Deutsch](INSTALLATION.de.md) · [Pi models and exact cable](HARDWARE.md) · [Project home](../README.md)
