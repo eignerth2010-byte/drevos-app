@@ -6,6 +6,22 @@ from drevos_cloud.agent import Agent
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_owner_maintenance_tickets_are_immutable_single_use_and_client_bound(self):
+        clock = [100.0]
+        tickets = Tickets(lambda: clock[0])
+        message = {'client':'01'*16, 'boot':tickets.boot, 'payload':{'action':'start','grant':'full-system-access'}}
+        ticket = tickets.prepare_maintenance(message)['ticket']
+        message['payload']['action'] = 'stop'
+        self.assertEqual(tickets.consume_maintenance({**message,'ticket':ticket})['action'], 'start')
+        with self.assertRaises(PermissionError):
+            tickets.consume_maintenance({**message,'ticket':ticket})
+        ticket = tickets.prepare_maintenance(message)['ticket']
+        with self.assertRaises(PermissionError):
+            tickets.consume_maintenance({**message,'ticket':ticket,'client':'03'*16})
+        ticket = tickets.prepare_maintenance(message)['ticket']
+        clock[0] += 9
+        with self.assertRaises(PermissionError):
+            tickets.consume_maintenance({**message,'ticket':ticket})
     def test_encryption_rejects_wrong_room_direction_key_and_tampering(self):
         key, room = '01' * 32, '02' * 16
         packet = seal(key, room, 'app-to-pi', {'value': 42}, b'\x03' * 12)
@@ -34,6 +50,19 @@ class ProtocolTests(unittest.TestCase):
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_owner_revoke_is_not_queued_behind_a_plc_operation(self):
+        class Gateway:
+            def __init__(self): self.calls=[]
+            def request(self, name, payload=None): self.calls.append((name,payload)); return {'active':False}
+        gateway=Gateway(); agent=Agent({'gateway_id':'test-gateway'},gateway)
+        base={'client':'01'*16,'boot':agent.tickets.boot,'payload':{'action':'stop'}}
+        prepared=await agent.handle({**base,'id':'02'*16,'type':'maintenance-prepare'})
+        await agent.lock.acquire()
+        try:
+            reply=await agent.handle({**base,'id':'03'*16,'type':'maintenance-execute','ticket':prepared['result']['ticket']})
+            self.assertTrue(reply['ok'])
+            self.assertEqual(gateway.calls,[('maintenance',{'action':'stop'})])
+        finally: agent.lock.release()
     async def test_socket_dispatch_rejects_writes_arriving_during_a_read(self):
         import time
         class Gateway:
