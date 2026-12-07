@@ -15,7 +15,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import serial
 from . import __version__
 from .controls import apply_command, read_controls, SWITCHES, NUMBERS
-from .protocol import read_bytes
+from .protocol import read_bytes, read_temperature_block
+from .verification import validate_mapping
+from .maintenance import request as maintenance_request
 
 LOG = logging.getLogger(__name__)
 PROFILE = "drevos_fx3u_v1"
@@ -37,11 +39,14 @@ class Gateway:
         self.cached = None
         self.cached_at = 0
         self.shutting_down = False
+        self.temperature_registers = validate_mapping(config.get("temperature_registers", {"chamber": 311, "core": 312}))
 
     def info(self):
         return {"id": self.config["id"], "name": self.config.get("name", "Drevos"),
                 "version": __version__, "api_version": 1, "profile": PROFILE,
-                "controls_enabled": self.config.get("allow_control") is True}
+                "controls_enabled": self.config.get("allow_control") is True,
+                "temperature_registers": self.temperature_registers.copy(),
+                "diagnostics_version": 1}
 
     def _read(self):
         try:
@@ -49,7 +54,12 @@ class Gateway:
                 self.port = self.factory(self.config["serial_port"], 38400, bytesize=7,
                                          parity="E", stopbits=1, timeout=1,
                                          write_timeout=1, exclusive=True)
-            chamber, core = struct.unpack("<2h", read_bytes(self.port, 0x126E, 4))
+            if self.temperature_registers == {"chamber": 311, "core": 312}:
+                chamber, core = struct.unpack("<2h", read_bytes(self.port, 0x126E, 4))
+            else:
+                words = struct.unpack("<20h", read_temperature_block(self.port))
+                chamber = words[self.temperature_registers["chamber"] - 300]
+                core = words[self.temperature_registers["core"] - 300]
             values = read_controls(self.port)
             if not 0 <= values["rauch_soll"] <= 100:
                 raise ValueError("Invalid smoke reading")
@@ -76,6 +86,39 @@ class Gateway:
             if self.cached is not None and time.monotonic() - self.cached_at < 1:
                 return self.cached.copy()
             return self._read()
+
+    def temperature_snapshot(self):
+        if not self.lock.acquire(blocking=False):
+            raise PermissionError("Gateway busy; retry the read later")
+        try:
+            if self.shutting_down:
+                raise PermissionError("Gateway shutting down")
+            if self.port is None:
+                self.port = self.factory(self.config["serial_port"], 38400, bytesize=7,
+                                         parity="E", stopbits=1, timeout=1,
+                                         write_timeout=1, exclusive=True)
+            words = struct.unpack("<20h", read_temperature_block(self.port))
+            return {"first": 300, "words": list(words), "observedAt": time.time(),
+                    "id": self.config["id"], "scale": 10}
+        except (OSError, ValueError, RuntimeError, serial.SerialException):
+            if self.port is not None:
+                self.port.close()
+                self.port = None
+            raise ConnectionError("Diagnostic read unavailable") from None
+        finally:
+            self.lock.release()
+
+    def reload_temperature_mapping(self, mapping):
+        mapping = validate_mapping(mapping)
+        if not self.lock.acquire(blocking=False):
+            raise PermissionError("Gateway busy")
+        try:
+            self.temperature_registers = mapping
+            self.config["temperature_registers"] = mapping.copy()
+            self.cached = None
+            return {"temperatureRegisters": mapping, "controlPermissionChanged": False}
+        finally:
+            self.lock.release()
 
     def command(self, name, value):
         if name not in {*SWITCHES, *NUMBERS, "timer_reset", "shutdown"}:
@@ -172,11 +215,49 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, gateway.info())
         elif self.path == "/api/v1/state":
             self.reply(200, gateway.state())
+        elif self.path == "/api/v1/diagnostics/registers":
+            try:
+                self.reply(200, gateway.temperature_snapshot())
+            except PermissionError:
+                self.reply(409, {"error": "busy"})
+            except ConnectionError:
+                self.reply(503, {"error": "diagnostics_unavailable"})
+        elif self.path == "/api/v1/maintenance":
+            try:
+                self.reply(200, maintenance_request(gateway.config["token"], {"action": "status"}))
+            except ValueError:
+                self.reply(503, {"error": "maintenance_unavailable"})
         else:
             self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
         if not self.authorized():
+            return
+        if self.path == "/api/v1/diagnostics/temperature-mapping":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 256 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("Invalid body")
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict) or set(payload) != {"chamber", "core"}:
+                    raise ValueError("Invalid mapping")
+                self.reply(200, self.server.gateway.reload_temperature_mapping(payload))
+            except PermissionError:
+                self.reply(409, {"error": "busy"})
+            except (ValueError, KeyError, TypeError):
+                self.reply(400, {"error": "invalid_temperature_mapping"})
+            return
+        if self.path == "/api/v1/maintenance":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 7500 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("Invalid body")
+                payload = json.loads(self.rfile.read(length))
+                self.reply(200, maintenance_request(self.server.gateway.config["token"], payload))
+            except (ValueError, KeyError, TypeError):
+                self.reply(400, {"error": "invalid_maintenance_request"})
+            except ConnectionError:
+                self.reply(503, {"error": "maintenance_update_required"})
             return
         if self.path != "/api/v1/command":
             self.reply(404, {"error": "not_found"})
