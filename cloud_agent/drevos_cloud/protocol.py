@@ -53,6 +53,7 @@ class Tickets:
         self.now = now
         self.tickets = {}
         self.seen = {}
+        self.maintenance = {}
 
     def check_request(self, message):
         client, request_id = message.get("client"), message.get("id")
@@ -85,3 +86,30 @@ class Tickets:
         if not ticket or ticket[0] <= self.now() or ticket[1] != message.get("client") or ticket[2] != command:
             raise PermissionError("Invalid or expired command ticket")
         return command
+
+    def prepare_maintenance(self, message):
+        if message.get("boot") != self.boot:
+            raise PermissionError("Expired session")
+        payload = message.get("payload")
+        actions = {"start", "stop", "verification-read", "verification-save", "verification-report",
+                   "search-start", "search-sample"}
+        if not isinstance(payload, dict) or payload.get("action") not in actions:
+            raise ValueError("Invalid maintenance action")
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        if len(encoded.encode()) > 6500:
+            raise ValueError("Maintenance request too large")
+        now = self.now()
+        self.maintenance = {k: v for k, v in self.maintenance.items() if v[0] > now}
+        if len(self.maintenance) >= 8:
+            raise PermissionError("Busy")
+        ticket = secrets.token_hex(16)
+        self.maintenance[ticket] = (now + 8, message["client"], encoded)
+        return {"ticket": ticket}
+
+    def consume_maintenance(self, message):
+        if message.get("boot") != self.boot:
+            raise PermissionError("Expired session")
+        ticket = self.maintenance.pop(message.get("ticket"), None)
+        if not ticket or ticket[0] <= self.now() or ticket[1] != message.get("client"):
+            raise PermissionError("Invalid maintenance ticket")
+        return json.loads(ticket[2])

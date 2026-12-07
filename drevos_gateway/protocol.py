@@ -12,6 +12,15 @@ def checksum(body):
 def read_bytes(port, address, count):
     if (address, count) not in READS:
         raise ValueError("Read address not permitted")
+    return _read_request(port, address, count)
+
+
+def read_temperature_block(port):
+    """The explicitly supported diagnostic range D300–D319; read opcode only."""
+    return _read_request(port, 0x1000 + 300 * 2, 20 * 2)
+
+
+def _read_request(port, address, count):
     body = f"0{address:04X}{count:02X}".encode("ascii") + b"\x03"
     frame = b"\x02" + body + checksum(body)
     port.reset_input_buffer()

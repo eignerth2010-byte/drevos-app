@@ -1,12 +1,15 @@
 # Drevos-App – deutsche Anleitung
 
+**Fernwartung und Werteprüfung D300–D319 (0.7.0 / Pi 0.2.0):** [Einfache Einrichtung und Pi-Update](docs/MAINTENANCE.de.md). Zeitlich begrenzter Vollzugriff nur nach Aktivierung, ohne zusätzliches Konto oder VPN.
+
+
 **Uhren, Android Auto & CarPlay (Vorschau 0.6.0):** [Kompatibilität, Kopplung und Bedienung](docs/WATCH-AND-CARPLAY.de.md).
 
 **Neue Rezepte ohne weiteres App-Update:** [So funktioniert der gemeinsame Rezeptkatalog](docs/ONLINE-RECIPES.de.md). Einmalig App 0.5.0 / HA 0.3.0 installieren.
 
 <p align="center">
   <a href="https://drevos-smoker-control.thankfulchick1.chatgpt.site"><img src="https://img.shields.io/badge/Web_App-%C3%96ffnen-18BFF0?style=for-the-badge" alt="Drevos Web-App öffnen"></a>
-  <a href="https://github.com/eignerth2010-byte/drevos-app/releases/tag/v0.6.0-preview.1"><img src="https://img.shields.io/badge/Android-APK_herunterladen-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android-Vorschau herunterladen"></a>
+  <a href="https://github.com/eignerth2010-byte/drevos-app/releases/tag/v0.7.0-preview.1"><img src="https://img.shields.io/badge/Android-APK_herunterladen-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android-Vorschau herunterladen"></a>
 </p>
 
 <p align="center">
@@ -31,7 +34,7 @@ Die Drevos-App ist eine **eigenständige App für Android, iPhone/iPad und den B
 
 Die App und ihre Funktionen können für die Nutzer kostenlos angeboten werden. Den gemeinsamen Dienst richtet **einmalig der Betreiber des Projekts** ein. Die Nutzer brauchen kein Cloudflare-Konto, keinen eigenen Server und kein Abo. Kostenlose Hosting-Tarife haben Nutzungsgrenzen; ein beliebig großer, dauerhaft kostenloser Betrieb wird nicht zugesichert.
 
-Version **0.6.0 ist eine Vorschau** mit getrennten Apps für Handy und Wear OS, eingebetteter Apple-Watch-App und nativen Auto-Statusanzeigen. Neuerungen werden passend zu Android, iPhone oder Web angezeigt. Der gemeinsame Online-Rezeptkatalog und manuelle Phasenstarts bleiben erhalten; der eingerichtete Pi braucht kein Update. [Uhren und Auto einrichten](docs/WATCH-AND-CARPLAY.de.md). Native Builds, Simulatorprüfungen und offene Gerätetests stehen getrennt in [VALIDATION](docs/VALIDATION.md). Unterstützt wird das geprüfte SPS-Profil `drevos_fx3u_v1`.
+Version **0.7.0 ist eine Vorschau** mit freiwilliger Fernwartung und Werteprüfung. Für diese neuen Pi-Funktionen das Gateway einmal auf **0.2.0** aktualisieren; die vorhandene Ofenkopplung bleibt erhalten. Uhren, Auto-Statusanzeigen, gemeinsamer Rezeptkatalog und manuelle Phasenstarts bleiben verfügbar. [Einfache Pi-Anleitung](docs/MAINTENANCE.de.md) · [Uhren und Auto](docs/WATCH-AND-CARPLAY.de.md). Native Builds, Emulatorprüfungen und offene Gerätetests stehen in [VALIDATION](docs/VALIDATION.md). Unterstützt wird das geprüfte SPS-Profil `drevos_fx3u_v1`.
 
 ## Web-App installieren
 
@@ -39,7 +42,7 @@ Version **0.6.0 ist eine Vorschau** mit getrennten Apps für Handy und Wear OS, 
 
 ## Native App herunterladen
 
-Die [Vorschau 0.6.0 für Android, Wear OS und iPhone](https://github.com/eignerth2010-byte/drevos-app/releases/tag/v0.6.0-preview.1) enthält getrennte Pakete: **`Drevos-Android-0.6.0-ARM.apk` für das Handy**, **`Drevos-Wear-OS-0.6.0-ARM.apk` für die Uhr** und **`Drevos-iPhone-0.6.0-UNSIGNED.ipa` mit Apple-Watch-App**. Die Handy-APK über die vorhandene App installieren, vorher nicht deinstallieren. Paketname und bisherige Testsignatur bleiben erhalten, versionCode 7. iPhone, Watch und Status-Erweiterung müssen vor einer Installation mit deinem Apple-Team signiert werden. Die Web-App wird getrennt veröffentlicht. [Kopplung und Voraussetzungen](docs/WATCH-AND-CARPLAY.de.md) · [Update-Anleitung](docs/UPDATES.md).
+Die [Vorschau 0.7.0 für Android, Wear OS und iPhone](https://github.com/eignerth2010-byte/drevos-app/releases/tag/v0.7.0-preview.1) enthält getrennte Pakete: **`Drevos-Android-0.7.0-ARM.apk` für das Handy**, **`Drevos-Wear-OS-0.7.0-ARM.apk` für die Uhr** und **`Drevos-iPhone-0.7.0-UNSIGNED.ipa` mit Apple-Watch-App**. Die Handy-APK über die vorhandene App installieren, vorher nicht deinstallieren. Paketname und bisherige Testsignatur bleiben erhalten, versionCode 8. iPhone, Watch und Status-Erweiterung müssen vor einer Installation mit deinem Apple-Team signiert werden. Die Web-App wird getrennt veröffentlicht. [Kopplung und Voraussetzungen](docs/WATCH-AND-CARPLAY.de.md) · [Update-Anleitung](docs/UPDATES.md).
 
 ## Was benötigt wird
 
@@ -90,7 +93,7 @@ Der Installer installiert den getrennten Hintergrunddienst `drevos-cloud.service
 Die Kopplungsseite anschließend für fünf Minuten öffnen. Mit dem in der einfachen Anleitung festgelegten Gerätenamen ist der Befehl direkt kopierbar:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 Im Heimnetz `http://drevos-pi.local:8765` öffnen und wie oben koppeln. Bei geändertem Hostnamen diesen im `--pair-bind`-Argument und in der Browseradresse einsetzen sowie mit `--pair-hostname` angeben. Keine Portfreigabe für diese Seite oder den Gateway-Port einrichten.

@@ -18,6 +18,8 @@ import { PairingScanner } from "./src/Scanner";
 import { WebAppTools } from "./src/WebAppTools";
 import { About } from "./src/About";
 import { WearableTools } from "./src/WearableTools";
+import { MaintenancePanel } from "./src/MaintenancePanel";
+import { MaintenanceConsole } from "./src/MaintenanceConsole";
 import { wearableBridge } from "./src/wearableBridge";
 import { wearableSnapshot } from "./src/wearableModel";
 import { RecipeBook } from "./src/RecipeBook";
@@ -760,6 +762,7 @@ function DrevosApp() {
                 }}
               />
               {!demo && <WearableTools client={client} language={language} />}
+              {!demo && <MaintenanceConsole language={language} />}
             </>
           ) : tab === "recipes" ? (
             <RecipeBook
@@ -1085,6 +1088,16 @@ function DrevosApp() {
                     {t.timer_reset}
                   </Action>
                 </View>
+              )}
+              {tab === "connection" && !demo && client && (
+                <MaintenancePanel
+                  client={client}
+                  language={language}
+                  onChanged={() => {
+                    setConnected(false);
+                    setTick((v) => v + 1);
+                  }}
+                />
               )}
               {tab === "connection" && (
                 <View style={s.panel}>

@@ -1,5 +1,7 @@
 # Easy setup – install the Pi software and Drevos app
 
+**Already installed?** [Update the Pi, enable maintenance and compare display readings](MAINTENANCE.en.md). The new short command is `sudo drevos-update`; older installations need the one-time bootstrap described there first.
+
 **Home Assistant already works? [Reuse its Pi and add the app](HA-UND-APP.en.md#a-home-assistant-works-add-the-app).** For either direction: [HA and app – what else is needed?](HA-UND-APP.en.md)
 
 [Deutsch](INSTALLATION.de.md) · [Pi models and exact cable](HARDWARE.md) · [Project home](../README.md)
@@ -136,7 +138,7 @@ The published IPA is **unsigned** and cannot simply be opened to install it. Fol
 Use the home network initially and keep the Pi terminal open. **On the Pi**, start the private five-minute QR page:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 The hostname matches step 2; no IP or relay URL replacement is needed. **On the computer**, open [the Pi pairing page](http://drevos-pi.local:8765).

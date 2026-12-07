@@ -1,5 +1,17 @@
 # App-Updates, Versionsnummer und Änderungsfenster / App updates
 
+## 0.7.0 – Fernwartung und Werteprüfung / Maintenance and verification
+
+**Pi zuerst einmalig aktualisieren:** [Einfache Anleitung](MAINTENANCE.de.md). Danach stehen freiwillige Fernwartung, Displayvergleich und Temperaturadresssuche D300–D319 bereit. Der Zugang wird ausdrücklich für 15 Minuten aktiviert und kann jederzeit beendet werden. Während eines gemeldeten aktiven Ofenvorgangs wird das Pi-Update abgebrochen.
+
+**Android:** Die APK über die bisherige App installieren, nicht vorher löschen. Version 0.7.0, versionCode 8, gleicher Paketname und bisherige Signatur. Android-Updatehinweise erscheinen nur in der Android-App.
+
+**iPhone:** Das native Paket 0.7.0/build 8 enthält die Apple-Watch-App und benötigt vor Installation die Signierung mit deinem Apple-Team. Ein Web-App-Update ersetzt keine native iPhone-Installation.
+
+**Web-App:** Beim erneuten Öffnen mit Internet lädt sie den veröffentlichten Stand. Kein APK-Downloadfenster; „Was ist neu?“ erscheint einmal pro bestätigter Version und lässt sich im Info-Tab erneut öffnen.
+
+**English:** [Update the Pi once](MAINTENANCE.en.md) for owner-activated maintenance and D300–D319 verification. Update the existing Android app in place (0.7.0/code 8). The native iPhone package requires Apple signing. The web app updates separately at its existing address; notes remain platform-specific and are acknowledged once per version.
+
 ## 0.6.0 – getrennte Hinweise / platform-specific notes
 
 **Android:** Die Handy-App zeigt nur Android-Neuerungen, darunter Wear OS und Android Auto. Die Wear-OS-App ist eine eigene APK. Vorhandene Handy-App aktualisieren, nicht vorher löschen.

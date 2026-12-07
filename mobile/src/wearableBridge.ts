@@ -12,6 +12,7 @@ type Bridge = {
   stopLiveActivity(): Promise<void>;
   configureCarAccess(json: string): Promise<void>;
   clearCarAccess(): Promise<void>;
+  copyMaintenanceCode(text: string): Promise<boolean>;
 };
 export const wearableBridge =
   Platform.OS === "web"

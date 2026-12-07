@@ -1,0 +1,18 @@
+{
+  "testOnly": true,
+  "now": 1700000000,
+  "keys": {
+    "code": "DVS1-CN9Z-9100-0410-6105-0R3G-G28A-1C60-T3GF",
+    "expiresAt": 1700000900,
+    "room": "84a418d84bf3e3759159adda9c7f88db",
+    "auth": "166e14a2e12c05cf54e7f35f5912365724bd014c34bad3441776f485deae1c3a",
+    "key": "cc6900e248dd002dd38097882e19ab2bc4282e8f677340cbfeda8edcebfe9021"
+  },
+  "message": {
+    "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "client": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "type": "hello",
+    "label": "Test only"
+  },
+  "packet": "{\"v\":1,\"n\":\"AAECAwQFBgcICQoL\",\"c\":\"UOgA6/kFMFN5APdKr3GlISh8X4NmWvSI1W/nsJqYMATu6SubruIH60ji3N771ICzD1qLjkFLjWTuqOEXDkRrTHvh0FuzcsZPzLPGtc8lJNSkkn5F7nyQ8VoTBU/0oWX0lOk0yc0sYPHUxYkkACBSF1c6Luz2Lx8oXVOc38pLpo4Q/Prbfe1J9g==\"}"
+}

@@ -1,8 +1,10 @@
 # Home Assistant und Drevos-App – was brauche ich zusätzlich?
 
+**Vorhandenen Pi zuerst aktualisieren:** [Einmalige Vorbereitung und `sudo drevos-update`](MAINTENANCE.de.md). Speicherkarte und bestehende Kopplung weiterverwenden.
+
 [English](HA-UND-APP.en.md) · [Einfache HA-Installation](https://github.com/eignerth2010-byte/drevos-home-assistant/blob/main/docs/INSTALLATION.de.md) · [Einfache App-Installation](https://github.com/eignerth2010-byte/drevos-app/blob/main/docs/INSTALLATION.de.md)
 
-**Pi und Datenkabel werden gemeinsam weiterverwendet.** Die HA-Integration und die eigenständige App benutzen denselben lokalen Gateway. Nur dieser öffnet die serielle Verbindung zur Ofensteuerung. Der aktuelle gemeinsame Gateway-Stand in beiden Projekten ist **0.1.1**.
+**Pi und Datenkabel werden gemeinsam weiterverwendet.** Die HA-Integration und die eigenständige App benutzen denselben lokalen Gateway. Nur dieser öffnet die serielle Verbindung zur Ofensteuerung. Der aktuelle gemeinsame Gateway-Stand in beiden Projekten ist **0.2.0**.
 
 Wenn HA und App bereits funktionieren, ist kein Umstieg nötig. Die folgenden Schritte sind für eine fehlende zusätzliche Verbindung gedacht. Sie ändern nicht das SPS-Programm.
 
@@ -29,7 +31,7 @@ Internet am vorhandenen Pi, die Web-App oder native Handy-App und der zusätzlic
 
 ```sh
 systemctl is-active drevos-gateway.service
-/opt/drevos/.venv/bin/python -c "from drevos_gateway import __version__; print(__version__)"
+/opt/drevos/current/.venv/bin/python -c "from drevos_gateway import __version__; print(__version__)"
 ```
 
 Erwartet: `active` und beim aktuellen Stand `0.1.1`. Bei einem älteren Gateway aktualisiert der App-Installer bei Bedarf dessen Programm; die private Gateway-Konfiguration bleibt erhalten. Ein Dienstneustart unterbricht die Anzeigen kurz, die SPS läuft eigenständig weiter.

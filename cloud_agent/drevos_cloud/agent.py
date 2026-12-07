@@ -25,7 +25,7 @@ class LocalGateway:
         self.token = config["gateway_token"]
 
     def request(self, resource, payload=None):
-        if resource not in ("info", "state", "command") or (resource == "command") != (payload is not None):
+        if resource not in ("info", "state", "command", "maintenance") or (resource == "command" and payload is None) or (resource in ("info", "state") and payload is not None):
             raise ValueError("Invalid gateway request")
         request = urllib.request.Request(self.url + "/api/v1/" + resource,
             data=json.dumps(payload).encode() if payload is not None else None,
@@ -55,7 +55,7 @@ class Agent:
         try:
             self.tickets.check_request(message)
             kind = message.get("type")
-            if kind == "read" and message.get("resource") in ("info", "state"):
+            if kind == "read" and message.get("resource") in ("info", "state", "maintenance"):
                 if self.lock.locked():
                     raise PermissionError("Busy")
                 async with self.lock:
@@ -70,6 +70,12 @@ class Agent:
                 command = self.tickets.consume(message)
                 async with self.lock:
                     result = await asyncio.to_thread(self.gateway.request, "command", command)
+            elif kind == "maintenance-prepare":
+                result = self.tickets.prepare_maintenance(message)
+            elif kind == "maintenance-execute":
+                payload = self.tickets.consume_maintenance(message)
+                # The owner control socket has its own bounds and does not queue behind PLC writes.
+                result = await asyncio.to_thread(self.gateway.request, "maintenance", payload)
             else:
                 raise ValueError("Invalid request")
             return {**identity, "ok": True, "result": result}

@@ -1,5 +1,7 @@
 # Einfach starten – Pi und Drevos-App installieren
 
+**Bereits installiert?** [Pi aktualisieren, Fernwartung einschalten und Displaywerte prüfen](MAINTENANCE.de.md). Der neue Kurzbefehl lautet `sudo drevos-update`; ältere Installationen benötigen zuerst die dort beschriebene einmalige Vorbereitung.
+
 **Home Assistant funktioniert bereits? [Den vorhandenen Pi für die App weiterverwenden](HA-UND-APP.de.md#a-home-assistant-funktioniert-schon-die-app-soll-dazukommen).** Für gemeinsamen Betrieb: [HA und App – was brauche ich zusätzlich?](HA-UND-APP.de.md)
 
 [English](INSTALLATION.en.md) · [Materialliste mit Pi-Modellen und Kabel](HARDWARE.md) · [Zur Projektstartseite](../README.md)
@@ -170,7 +172,7 @@ Die veröffentlichte IPA ist **unsigniert** und lässt sich nicht einfach antipp
 **PC und Handy zunächst im Heimnetz. Auf dem Pi angemeldet bleiben.** Dieser Befehl öffnet den privaten QR-Code für fünf Minuten; das Fenster dabei geöffnet lassen:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 Der Gerätename entspricht Schritt 2. Du musst keine IP-Adresse und keine Serveradresse einsetzen.

@@ -245,7 +245,7 @@ export class PiClient {
   }
   private async request(
     method: "GET" | "POST",
-    path: "info" | "state" | "command",
+    path: "info" | "state" | "command" | "maintenance",
     payload?: unknown,
     signal?: AbortSignal,
   ): Promise<any> {
@@ -298,6 +298,18 @@ export class PiClient {
     const info = await this.info(signal),
       state = await this.request("GET", "state", undefined, signal);
     return readingsFromGateway(info, state);
+  }
+  async maintenance(
+    payload?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<any> {
+    await this.info(signal);
+    return this.request(
+      payload ? "POST" : "GET",
+      "maintenance",
+      payload,
+      signal,
+    );
   }
   async select(gatewayId: string | undefined, language: Language) {
     if (gatewayId && gatewayId !== this.session.gatewayId)
