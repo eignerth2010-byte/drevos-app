@@ -97,11 +97,39 @@ def link(target, name):
     os.replace(temporary, name)
 
 
+def oven_idle(config):
+    """Guard updates when a reachable oven reports an active heat/smoke/timer."""
+    try:
+        value = json.loads(config.read_text())
+        bind = value.get("bind", "127.0.0.1")
+        bind = "127.0.0.1" if bind == "0.0.0.0" else "[::1]" if bind == "::" else bind
+        if not isinstance(bind, str) or any(c in bind for c in "/?#@\r\n"):
+            raise ValueError("Invalid gateway address")
+        request = urllib.request.Request(f"http://{bind}:{int(value.get('port',8756))}/api/v1/state",
+            headers={"Authorization": "Bearer " + value["token"]})
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args):
+                return None
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=4) as reply:
+            data = reply.read(16001)
+        if len(data) > 16000:
+            raise ValueError("Invalid gateway response")
+        state = json.loads(data)
+        return not (state.get("available") is True and any(state.get(field) is True
+            for field in ("heizung_freigabe", "rauch_freigabe", "timer_laeuft", "automatik")))
+    except (OSError, KeyError):
+        # An offline/stopped gateway may still need a repair update. The update
+        # itself never sends setpoints or output commands.
+        return True
+
+
 def install(source, *, start=False, cloud=False):
     """Prepare everything before replacing active executables. Never send PLC commands."""
     source = Path(source).resolve()
     base = Path("/opt/drevos")
     config = Path("/etc/drevos/gateway.json")
+    if config.exists() and not oven_idle(config):
+        raise ValueError("Ofen aktiv: Update erst nach Ende des Vorgangs. / Oven active: update after the process ends.")
     if not config.exists() and not start:
         # A first installation stays stopped until the adapter/profile is checked.
         print("Erstinstallation: Ofendienst bleibt zunächst aus. / First install: serial service stays stopped.")
@@ -167,6 +195,8 @@ def install(source, *, start=False, cloud=False):
         if wrapper.exists():
             shutil.copy2(wrapper, backup / name)
     was_active = {unit: active(unit) for unit in units}
+    maintenance_enabled = subprocess.run(["systemctl", "is-enabled", "--quiet", "drevos-maintenance.service"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     try:
         link(stage, current)
         for unit in units:
@@ -222,6 +252,8 @@ def install(source, *, start=False, cloud=False):
             else:
                 wrapper.unlink(missing_ok=True)
         run(["systemctl", "daemon-reload"], check=False)
+        if not maintenance_enabled:
+            run(["systemctl", "disable", "drevos-maintenance.service"], check=False)
         for unit, running in was_active.items():
             if running:
                 run(["systemctl", "restart", unit], check=False)
@@ -256,7 +288,13 @@ def main(argv=None):
                     unpack(archive, source, value["sha256"])
                     install(source, start=args.start, cloud=args.cloud)
             return 0
-        except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile):
+        except ValueError as error:
+            if str(error).startswith("Ofen aktiv:"):
+                print(str(error), file=sys.stderr)
+            else:
+                print("Drevos: Updateprüfung fehlgeschlagen. / Update validation failed.", file=sys.stderr)
+            return 1
+        except (OSError, subprocess.CalledProcessError, zipfile.BadZipFile):
             print("Drevos: Update abgebrochen. Vorhandene Konfiguration nicht überschrieben. / Update stopped; existing configuration was not overwritten.", file=sys.stderr)
             return 1
 
