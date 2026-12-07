@@ -93,7 +93,7 @@ Der Installer installiert den getrennten Hintergrunddienst `drevos-cloud.service
 Die Kopplungsseite anschließend für fünf Minuten öffnen. Mit dem in der einfachen Anleitung festgelegten Gerätenamen ist der Befehl direkt kopierbar:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 Im Heimnetz `http://drevos-pi.local:8765` öffnen und wie oben koppeln. Bei geändertem Hostnamen diesen im `--pair-bind`-Argument und in der Browseradresse einsetzen sowie mit `--pair-hostname` angeben. Keine Portfreigabe für diese Seite oder den Gateway-Port einrichten.

@@ -93,7 +93,7 @@ The installer adds the separate `drevos-cloud.service`, with private keys under 
 Open the five-minute LAN pairing page using the hostname from the easy setup guide:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 Visit `http://drevos-pi.local:8765` on the home network. If the hostname differs, use it in `--pair-bind` and the browser URL and also specify it with `--pair-hostname`. Never forward this setup page or the local gateway port to the internet.
