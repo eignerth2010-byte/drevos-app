@@ -1,5 +1,8 @@
 # Drevos app – English guide
 
+**Remote maintenance and D300–D319 verification (0.7.0 / Pi 0.2.0):** [Simple setup and update guide](docs/MAINTENANCE.en.md). Owner-activated temporary full access, no extra account or VPN.
+
+
 **Watches, Android Auto & CarPlay (0.6.0 preview):** [Compatibility, pairing and controls](docs/WATCH-AND-CARPLAY.en.md).
 
 **New recipes without another application update:** [Shared catalog guide](docs/ONLINE-RECIPES.en.md). Install app 0.5.0 / HA 0.3.0 once.
