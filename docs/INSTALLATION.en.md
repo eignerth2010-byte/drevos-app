@@ -138,7 +138,7 @@ The published IPA is **unsigned** and cannot simply be opened to install it. Fol
 Use the home network initially and keep the Pi terminal open. **On the Pi**, start the private five-minute QR page:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 The hostname matches step 2; no IP or relay URL replacement is needed. **On the computer**, open [the Pi pairing page](http://drevos-pi.local:8765).

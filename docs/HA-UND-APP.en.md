@@ -1,8 +1,10 @@
 # Home Assistant and Drevos app – what else do I need?
 
+**Update the existing Pi first:** [One-time bootstrap and `sudo drevos-update`](MAINTENANCE.en.md). Keep the SD card and existing pairing.
+
 [Deutsch](HA-UND-APP.de.md) · [Easy HA setup](https://github.com/eignerth2010-byte/drevos-home-assistant/blob/main/docs/INSTALLATION.en.md) · [Easy app setup](https://github.com/eignerth2010-byte/drevos-app/blob/main/docs/INSTALLATION.en.md)
 
-**Reuse the Pi and cable.** HA and the standalone app share one local gateway; only that gateway opens the PLC serial port. Both repositories currently contain gateway **0.1.1**. If both clients already work, no migration is needed. These additions do not change the PLC program.
+**Reuse the Pi and cable.** HA and the standalone app share one local gateway; only that gateway opens the PLC serial port. Both repositories currently contain gateway **0.2.0**. If both clients already work, no migration is needed. These additions do not change the PLC program.
 
 ## Which case applies?
 
@@ -23,7 +25,7 @@ You additionally need internet on the existing Pi, the web/native app and `drevo
 
 ```sh
 systemctl is-active drevos-gateway.service
-/opt/drevos/.venv/bin/python -c "from drevos_gateway import __version__; print(__version__)"
+/opt/drevos/current/.venv/bin/python -c "from drevos_gateway import __version__; print(__version__)"
 ```
 
 Expect `active` and current version `0.1.1`. The app installer upgrades an older gateway program if necessary while preserving private configuration. Restarts briefly interrupt readings; the PLC continues independently.

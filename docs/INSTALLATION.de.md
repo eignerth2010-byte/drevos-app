@@ -172,7 +172,7 @@ Die veröffentlichte IPA ist **unsigniert** und lässt sich nicht einfach antipp
 **PC und Handy zunächst im Heimnetz. Auf dem Pi angemeldet bleiben.** Dieser Befehl öffnet den privaten QR-Code für fünf Minuten; das Fenster dabei geöffnet lassen:
 
 ```sh
-sudo /opt/drevos-cloud/.venv/bin/drevos-cloud --pair --pair-bind drevos-pi.local
+sudo /usr/local/bin/drevos-cloud --pair --pair-bind drevos-pi.local
 ```
 
 Der Gerätename entspricht Schritt 2. Du musst keine IP-Adresse und keine Serveradresse einsetzen.
