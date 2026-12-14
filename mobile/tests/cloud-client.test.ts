@@ -18,6 +18,9 @@ class Socket {
   static deviceOnline = true;
   static writes: any[] = [];
   static onWrite: (() => void) | undefined;
+  static extended = false;
+  static messages: any[] = [];
+  static thermalPayload: any;
   readyState = 0;
   onopen: (() => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
@@ -46,9 +49,43 @@ class Socket {
       return;
     }
     const m = open(KEY, ROOM, "app-to-pi", frame.payload);
+    Socket.messages.push(m);
+    const state = Socket.extended
+      ? {
+          ...STATE,
+          thermal_mode: "extended",
+          chamber_max_c: 150,
+          thermal_revision: "current",
+        }
+      : STATE;
     let result: any;
-    if (m.type === "read") result = m.resource === "info" ? INFO : STATE;
-    else if (m.type === "prepare") {
+    if (m.type === "read")
+      result =
+        m.resource === "info"
+          ? Socket.extended
+            ? { ...INFO, thermal_version: 1 }
+            : INFO
+          : state;
+    else if (m.type === "thermal-prepare") {
+      expect(m.boot).toBe(BOOT);
+      Socket.thermalPayload = m.payload;
+      result = { ticket: "transport-thermal-ticket" };
+    } else if (m.type === "thermal-execute") {
+      expect(m.ticket).toBe("transport-thermal-ticket");
+      const payload = Socket.thermalPayload;
+      result =
+        payload.action === "prepare"
+          ? {
+              ticket: "thermal-ticket",
+              stage: 0,
+              name: payload.name,
+              value: payload.value,
+              chamberTargetC: STATE.kammertemperatur_soll,
+            }
+          : payload.stage === 1
+            ? { ticket: "thermal-ticket", stage: 1 }
+            : { authorization: "thermal-authorization" };
+    } else if (m.type === "prepare") {
       expect(m.boot).toBe(BOOT);
       result = { ticket: "test-one-use-ticket" };
     } else if (m.type === "execute") {
@@ -58,7 +95,7 @@ class Socket {
         Socket.onWrite();
         return;
       }
-      result = STATE;
+      result = state;
     }
     this.emit({
       type: "data",
@@ -89,6 +126,9 @@ beforeEach(() => {
   Socket.writes = [];
   Socket.deviceOnline = true;
   Socket.onWrite = undefined;
+  Socket.extended = false;
+  Socket.messages = [];
+  Socket.thermalPayload = undefined;
   vi.stubGlobal("WebSocket", Socket);
 });
 afterEach(() => {
@@ -96,6 +136,38 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("standalone remote app connection", () => {
+  it("keeps both extended confirmations end-to-end encrypted and sends one authorized command", async () => {
+    Socket.extended = true;
+    const x = setup(),
+      client = restoreClient(session(), x.store),
+      steps: number[] = [];
+    await client.command(
+      INFO.id,
+      { key: "kammertemperatur_soll", value: 150 },
+      undefined,
+      async (step) => {
+        steps.push(step);
+        return true;
+      },
+    );
+    expect(steps).toEqual([1, 2]);
+    expect(
+      Socket.messages
+        .filter((m) => m.type === "thermal-prepare")
+        .map((m) => m.payload.action),
+    ).toEqual(["prepare", "confirm", "confirm"]);
+    expect(Socket.writes).toEqual([
+      {
+        name: "kammertemperatur_soll",
+        value: "150",
+        thermalAuthorization: "thermal-authorization",
+      },
+    ]);
+    expect(Socket.instances[0].frames.join("")).not.toContain(
+      "thermal-authorization",
+    );
+    client.suspend();
+  });
   it("reads and operates through encrypted RPC without a local address, HA or VPN", async () => {
     const x = setup(),
       client = restoreClient(session(), x.store);
