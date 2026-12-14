@@ -13,40 +13,36 @@ type Language = "de" | "en";
 const RELEASE_NOTES = {
   common: {
     de: [
-      "Die Neuerungenübersicht zeigt nur die Hinweise für deine App-Plattform und gemeinsame Änderungen.",
-      "Fernwartung im Gerät-Tab: zeitlich begrenzten Vollzugriff aktivieren, privaten Wartungscode teilen und jederzeit beenden. Ohne zusätzliches Konto oder VPN.",
-      "Displayvergleich für alle unterstützten Werte und Suche der tatsächlichen Temperaturen in D300–D319. Nur eindeutig bestätigte Leseadressen werden übernommen; keine automatische Ofen-Schreibfreigabe.",
-      "Für Fernwartung und Werteprüfung den Pi einmalig aktualisieren. Rezepte und manuelle Phasenstarts bleiben erhalten.",
+      "Optionaler erweiterter Temperaturmodus bis 150 °C für passend ausgerüstete Smart 20/30/50. Herstellerbedingungen und bereits eingebaute hitzebeständige Ersatz-Türdichtung ausdrücklich bestätigen. Standard bleibt 120 °C.",
+      "Im erweiterten Modus den Moduswechsel einmal, jede Kammer-Sollwertübernahme und jeden Heizungsstart zweimal bestätigen. Der Moduswechsel startet nichts. Heizung AUS bleibt ohne zusätzliche Abfrage möglich.",
+      "Zuerst den Pi auf Gateway 0.3.0 aktualisieren. Nach einem Neustart gilt wieder Standard; die eigenständig arbeitende Ofensteuerung wird dadurch nicht ausgeschaltet oder zurückgesetzt.",
+      "Nutzung des erweiterten Modus auf eigene Gefahr. Für Schäden wird, soweit gesetzlich zulässig, keine Haftung übernommen.",
     ],
     en: [
-      "Release notes show only changes for your app platform and shared changes.",
-      "Remote maintenance in Device: enable temporary full access, share the private support code and end access at any time. No additional account or VPN.",
-      "Compare all supported readings with the display and find actual temperatures in D300–D319. Only uniquely confirmed read addresses are adopted; oven write permission is not enabled automatically.",
-      "Update the Pi once for maintenance and verification. Recipes and manual phase starts are retained.",
+      "Optional extended temperature mode up to 150 °C for appropriately equipped Smart 20/30/50 ovens. Explicitly acknowledge manufacturer conditions and an already fitted heat-resistant replacement door seal. Standard remains 120 °C.",
+      "In extended mode confirm a mode change once, each chamber target and each heating start twice. Changing mode starts nothing. Heating OFF needs no additional confirmation.",
+      "Update the Pi to gateway 0.3.0 first. A gateway restart restores standard permissions; it does not stop or reset the independently running oven controller.",
+      "Use extended mode at your own risk. Liability for damage is excluded to the extent permitted by law.",
     ],
   },
   android: {
     de: [
-      "Eigene Wear-OS-App: Temperaturen und Timer ansehen, Sollwerte ändern und Funktionen einzeln bestätigen. Geschützte Kopplung über die Handy-App.",
-      "Wear OS 3 oder neuer ist die Zielbasis, etwa auf Galaxy Watch4 und neueren Modellen. Alte Tizen-Uhren werden nicht unterstützt.",
-      "Android Auto zeigt Temperaturen, Rauchwert und Restzeit. Im Info-Tab freischalten; die Autoanzeige liest aktuelle Werte selbst und bietet keine Ofenschaltbefehle.",
+      "Android-Handy-App: neue Temperaturbedienung mit geschützten Bestätigungen. Über die vorhandene App installieren, damit die Kopplung erhalten bleibt.",
+      "Wear OS erhält keine pauschale 150-°C-Freigabe. Geschützte Änderungen im erweiterten Modus über die Handy-App ausführen. Android Auto bleibt eine reine Statusanzeige.",
     ],
     en: [
-      "Dedicated Wear OS app: view temperatures and timer, change targets and confirm each control action. Protected pairing transfer from the phone app.",
-      "Targets Wear OS 3 or later, including Galaxy Watch4 and newer models. Legacy Tizen watches are not supported.",
-      "Android Auto shows temperatures, smoke and remaining time. Enable it in Info; the car display reads current values itself and offers no oven controls.",
+      "Android phone app: new temperature controls with protected confirmations. Install over the existing app to retain pairing.",
+      "Wear OS has no unrestricted 150 °C permission. Use the phone app for protected extended-mode actions. Android Auto remains a read-only status display.",
     ],
   },
   ios: {
     de: [
-      "Apple-Watch-App mit geschützter Kopplung über das iPhone und eigenem verschlüsselten Fernzugriff. Temperaturen und Timer ansehen, Sollwerte ändern und Funktionen einzeln bestätigen.",
-      "watchOS 8 oder neuer ist die Zielbasis. Die Watch-App wird mit der iPhone-App ausgeliefert.",
-      "Live-Aktivität für Temperaturen und Restzeit, mit kleiner Darstellung für CarPlay ab iOS 26. Updates bei aktiver iPhone-App; ältere Werte werden gekennzeichnet. Keine Ofenschaltbefehle im Auto.",
+      "iPhone-App: dieselbe neue Temperaturbedienung. Für die native Installation den aktuellen Build mit deinem Apple-Team signieren.",
+      "Apple Watch erhält keine pauschale 150-°C-Freigabe. Geschützte Änderungen im erweiterten Modus über das iPhone ausführen. CarPlay bleibt eine reine Statusanzeige.",
     ],
     en: [
-      "Apple Watch app with protected iPhone pairing transfer and its own encrypted remote connection. View temperatures and timer, change targets and confirm each control action.",
-      "Targets watchOS 8 or later. The Watch app is included in the iPhone app package.",
-      "Live Activity for temperatures and remaining time, with a small presentation for CarPlay on iOS 26. Updates while the iPhone app is active; older values are labelled. No oven controls in the car.",
+      "iPhone app: the same new temperature controls. Sign the current native build with your Apple team before installation.",
+      "Apple Watch has no unrestricted 150 °C permission. Use the iPhone for protected extended-mode actions. CarPlay remains a read-only status display.",
     ],
   },
 };

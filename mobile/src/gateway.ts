@@ -6,7 +6,14 @@ import {
   NUMBERS,
   discover,
   commandFor,
+  needsThermalConfirmation,
 } from "./model";
+import {
+  ThermalConfirmation,
+  ThermalModeRequest,
+  thermalStatus,
+  ThermalStatus,
+} from "./thermal";
 export type Language = "de" | "en";
 export type StoredSession = {
   url: string;
@@ -27,6 +34,7 @@ export type GatewayInfo = {
   api_version: 1;
   profile: "drevos_fx3u_v1";
   controls_enabled: boolean;
+  thermal_version?: 1;
 };
 export class ConnectionError extends Error {
   constructor(
@@ -77,7 +85,8 @@ export function validateInfo(data: any): GatewayInfo {
     !/^[-\w]{8,64}$/.test(data?.id ?? "") ||
     typeof data?.name !== "string" ||
     typeof data?.version !== "string" ||
-    typeof data?.controls_enabled !== "boolean"
+    typeof data?.controls_enabled !== "boolean" ||
+    (data.thermal_version !== undefined && data.thermal_version !== 1)
   )
     throw new ConnectionError("profile");
   return data;
@@ -110,6 +119,15 @@ export function readingsFromGateway(info: GatewayInfo, state: any): Reading[] {
   )
     throw new ConnectionError("server");
   if (state.available) {
+    if (
+      info.thermal_version === 1 &&
+      (!["standard", "extended"].includes(state.thermal_mode) ||
+        state.chamber_max_c !==
+          (state.thermal_mode === "extended" ? 150 : 120) ||
+        typeof state.thermal_revision !== "string" ||
+        !state.thermal_revision)
+    )
+      throw new ConnectionError("server");
     for (const field of [
       "automatik",
       "fahrenheit",
@@ -168,6 +186,13 @@ export function readingsFromGateway(info: GatewayInfo, state: any): Reading[] {
     )
       value = "unavailable";
     const limits = NUMBERS[key as keyof typeof NUMBERS];
+    const thermal =
+      info.thermal_version === 1 && state.available
+        ? {
+            drevos_thermal_mode: state.thermal_mode,
+            drevos_thermal_revision: state.thermal_revision,
+          }
+        : {};
     // Internal view-model identifiers only; these are not Home Assistant entities.
     return {
       entity_id: `${kind}.${key}`,
@@ -180,6 +205,12 @@ export function readingsFromGateway(info: GatewayInfo, state: any): Reading[] {
           ? { unit_of_measurement: state.fahrenheit ? "°F" : "°C" }
           : {}),
         ...limits,
+        ...thermal,
+        ...(key === "kammertemperatur_soll" &&
+        info.thermal_version === 1 &&
+        state.available
+          ? { max: state.chamber_max_c }
+          : {}),
       },
     };
   });
@@ -245,7 +276,7 @@ export class PiClient {
   }
   private async request(
     method: "GET" | "POST",
-    path: "info" | "state" | "command" | "maintenance",
+    path: "info" | "state" | "command" | "maintenance" | "thermal",
     payload?: unknown,
     signal?: AbortSignal,
   ): Promise<any> {
@@ -317,10 +348,44 @@ export class PiClient {
     this.session = { ...this.session, language };
     await this.store.save(this.session);
   }
+  async thermal(signal?: AbortSignal): Promise<ThermalStatus> {
+    const info = await this.info(signal);
+    if (info.thermal_version !== 1) throw new ConnectionError("profile");
+    try {
+      return thermalStatus(
+        await this.request("GET", "thermal", undefined, signal),
+      );
+    } catch (error) {
+      if (error instanceof ConnectionError) throw error;
+      throw new ConnectionError("server");
+    }
+  }
+  async setThermalMode(
+    payload: ThermalModeRequest,
+    signal?: AbortSignal,
+  ): Promise<ThermalStatus> {
+    if (this.busy) throw new RuleError("busy");
+    this.busy = true;
+    try {
+      const info = await this.info(signal);
+      if (info.thermal_version !== 1) throw new ConnectionError("profile");
+      if (signal?.aborted || this.closed) throw new RuleError("cancelled");
+      const result = await this.request("POST", "thermal", payload, signal);
+      try {
+        return thermalStatus(result);
+      } catch {
+        throw new ConnectionError("server");
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
   async command(
     gatewayId: string,
     command: Command,
     signal?: AbortSignal,
+    confirmThermal?: ThermalConfirmation,
+    expectedThermalRevision?: string,
   ): Promise<Device[]> {
     if (this.busy) throw new RuleError("busy");
     this.busy = true;
@@ -330,8 +395,72 @@ export class PiClient {
       const info = await this.info(signal),
         before = await this.request("GET", "state", undefined, signal);
       const device = discover(readingsFromGateway(info, before))[0];
-      const payload = commandFor(device, command);
+      if (
+        expectedThermalRevision !== undefined &&
+        before.thermal_revision !== expectedThermalRevision
+      )
+        throw new ConnectionError("permission");
+      const payload: {
+        name: string;
+        value: string;
+        thermalAuthorization?: string;
+      } = commandFor(device, command);
       if (signal?.aborted || this.closed) throw new RuleError("offline");
+      if (needsThermalConfirmation(device, command)) {
+        if (!confirmThermal) throw new ConnectionError("permission");
+        const prepared = await this.request(
+          "POST",
+          "thermal",
+          { action: "prepare", ...payload },
+          signal,
+        );
+        if (
+          typeof prepared.ticket !== "string" ||
+          !prepared.ticket ||
+          prepared.stage !== 0 ||
+          prepared.name !== payload.name ||
+          prepared.value !== payload.value ||
+          typeof prepared.chamberTargetC !== "number" ||
+          !Number.isFinite(prepared.chamberTargetC) ||
+          prepared.chamberTargetC < 0 ||
+          prepared.chamberTargetC > 150
+        )
+          throw new ConnectionError("server");
+        for (const stage of [1, 2] as const) {
+          if (
+            signal?.aborted ||
+            this.closed ||
+            !(await confirmThermal(
+              stage,
+              command,
+              signal,
+              prepared.chamberTargetC,
+            ))
+          )
+            throw new RuleError("cancelled");
+          if (signal?.aborted || this.closed) throw new RuleError("cancelled");
+          const confirmed = await this.request(
+            "POST",
+            "thermal",
+            { action: "confirm", ticket: prepared.ticket, stage },
+            signal,
+          );
+          if (
+            stage === 1 &&
+            (confirmed.stage !== 1 || confirmed.ticket !== prepared.ticket)
+          )
+            throw new ConnectionError("server");
+          if (stage === 2) {
+            if (
+              typeof confirmed.authorization !== "string" ||
+              !confirmed.authorization
+            )
+              throw new ConnectionError("server");
+            payload.thermalAuthorization = confirmed.authorization;
+          }
+        }
+      }
+      if (signal?.aborted || this.closed) throw new RuleError("cancelled");
       // Exactly one POST. The gateway serializes PLC access and returns actual readback.
       const after = await this.request("POST", "command", payload, signal);
       return discover(readingsFromGateway(info, after));

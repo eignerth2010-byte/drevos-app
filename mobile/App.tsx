@@ -20,6 +20,8 @@ import { About } from "./src/About";
 import { WearableTools } from "./src/WearableTools";
 import { MaintenancePanel } from "./src/MaintenancePanel";
 import { MaintenanceConsole } from "./src/MaintenanceConsole";
+import { ThermalPanel } from "./src/ThermalPanel";
+import { ThermalConfirmation } from "./src/thermal";
 import { wearableBridge } from "./src/wearableBridge";
 import { wearableSnapshot } from "./src/wearableModel";
 import { RecipeBook } from "./src/RecipeBook";
@@ -64,12 +66,15 @@ import {
   numeric,
   parseNumber,
   commandFor,
+  extendedMode,
+  numberMaximum,
+  thermalRevision,
 } from "./src/model";
 import { demoStates, simulate } from "./src/demo";
 import { de, en } from "./src/strings";
 
 type Tab = "oven" | "timer" | "recipes" | "connection" | "about";
-type Confirmation = { text: string; action: () => void };
+type Confirmation = { text: string; action: () => void; cancel?: () => void };
 const C = {
   bg: "#101315",
   panel: "#1c2226",
@@ -202,7 +207,7 @@ function Setpoint({
   }, [entity?.state, dirty]);
   async function apply() {
     try {
-      const value = parseNumber(draft, kind);
+      const value = parseNumber(draft, kind, entity);
       setError("");
       if (await onApply({ key: kind, value })) setDirty(false);
     } catch (e) {
@@ -213,7 +218,7 @@ function Setpoint({
     <View style={s.setpoint}>
       <Text style={s.label}>{t[kind]}</Text>
       <Text style={s.hint}>
-        {NUMBERS[kind].min}–{NUMBERS[kind].max} {NUMBERS[kind].unit} ·{" "}
+        {NUMBERS[kind].min}–{numberMaximum(kind, entity)} {NUMBERS[kind].unit} ·{" "}
         {t.target}: {numeric(entity) ?? "—"}
       </Text>
       <View style={s.inputRow}>
@@ -477,6 +482,52 @@ function DrevosApp() {
       setSigningIn(false);
     }
   }
+  const confirmThermal: ThermalConfirmation = (
+    step,
+    request,
+    signal,
+    currentTarget,
+  ) =>
+    new Promise((resolve) => {
+      let finished = false;
+      const finish = (accepted: boolean) => {
+        if (finished) return;
+        finished = true;
+        signal?.removeEventListener("abort", cancel);
+        setConfirmation((value) => (value === prompt ? null : value));
+        resolve(accepted);
+      };
+      const cancel = () => finish(false);
+      const target =
+        request.key === "kammertemperatur_soll" ? request.value : currentTarget;
+      const operation =
+        request.key === "kammertemperatur_soll"
+          ? language === "de"
+            ? `Kammer-Sollwert auf ${target} °C setzen? Ein bereits eingeschaltetes Heizelement kann sofort auf den neuen Sollwert reagieren.`
+            : `Set chamber target to ${target} °C? An already enabled heater can react immediately to the new target.`
+          : language === "de"
+            ? `Heizung bei ${target} °C Kammer-Sollwert starten?`
+            : `Start heating with chamber target ${target} °C?`;
+      const prompt: Confirmation = {
+        text: `${language === "de" ? "Erweiterter Modus" : "Extended mode"} · ${step}/2\n\n${operation}\n\n${
+          step === 1
+            ? language === "de"
+              ? "Nur bei erfüllten Herstellervorgaben und eingebauter, geeigneter Ersatz-Türdichtung fortfahren. Es folgt eine zweite Bestätigung."
+              : "Continue only with the manufacturer's requirements met and the suitable replacement door seal fitted. A second confirmation follows."
+            : language === "de"
+              ? "Jetzt verbindlich bestätigen. Nutzung auf eigene Gefahr. Für Schäden wird, soweit gesetzlich zulässig, keine Haftung übernommen."
+              : "Confirm this action now. Use at your own risk. Liability for damage is excluded to the extent permitted by law."
+        }`,
+        action: () => finish(true),
+        cancel,
+      };
+      if (signal?.aborted || !active.current) {
+        finish(false);
+        return;
+      }
+      signal?.addEventListener("abort", cancel, { once: true });
+      setConfirmation(prompt);
+    });
   async function command(command: Command): Promise<boolean> {
     if (!device || !controls || writing.current || !active.current)
       return false;
@@ -492,7 +543,13 @@ function DrevosApp() {
       if (demo) {
         next = simulate(Object.values(device.entities), command);
       } else if (client) {
-        next = await client.command(device.id, command, controller.signal);
+        next = await client.command(
+          device.id,
+          command,
+          controller.signal,
+          confirmThermal,
+          thermalRevision(device),
+        );
       } else throw new RuleError("offline");
       if (controller.signal.aborted) throw new RuleError("uncertain");
       setDevices(next);
@@ -501,7 +558,8 @@ function DrevosApp() {
       setMessage(demo ? t.demoApplied : t.sent);
       return true;
     } catch (error) {
-      if (!demo) setConnected(false);
+      if (!demo && !(error instanceof RuleError && error.code === "cancelled"))
+        setConnected(false);
       setMessage(
         error instanceof RuleError ? errorText(error, t) : t.uncertain,
       );
@@ -531,7 +589,9 @@ function DrevosApp() {
         return;
       }
     }
-    if (value && (key === "heizelement" || key === "rauchbetrieb"))
+    if (value && key === "heizelement" && extendedMode(device))
+      void command({ key, value: true });
+    else if (value && (key === "heizelement" || key === "rauchbetrieb"))
       setConfirmation({
         text: key === "heizelement" ? t.heatAsk : t.smokeAsk,
         action: () => {
@@ -665,7 +725,13 @@ function DrevosApp() {
         const next = demo
           ? simulate(Object.values(current.entities), c)
           : client
-            ? await client.command(current.id, c, controller.signal)
+            ? await client.command(
+                current.id,
+                c,
+                controller.signal,
+                confirmThermal,
+                thermalRevision(current),
+              )
             : [];
         if (controller.signal.aborted) throw Error("aborted");
         const found = next.find((d) => d.id === current.id);
@@ -963,6 +1029,9 @@ function DrevosApp() {
               )}
               {device && tab === "oven" && (
                 <View key={device.id} style={s.cabinet}>
+                  {extendedMode(device) && (
+                    <Text style={s.banner}>{t.extendedActive}</Text>
+                  )}
                   <View style={s.boltRow}>
                     <View style={s.bolt} />
                     <Text style={s.eyebrow}>
@@ -1088,6 +1157,26 @@ function DrevosApp() {
                     {t.timer_reset}
                   </Action>
                 </View>
+              )}
+              {tab === "connection" && !demo && client && (
+                <ThermalPanel
+                  client={client}
+                  language={language}
+                  disabled={!controls}
+                  revision={
+                    e.kammertemperatur_soll?.attributes.drevos_thermal_revision
+                  }
+                  onBusy={(value) => {
+                    writing.current = value;
+                    setBusy(value);
+                    if (value) pollAbort.current?.abort();
+                    else setTick((v) => v + 1);
+                  }}
+                  onChanged={() => {
+                    setConnected(false);
+                    setTick((v) => v + 1);
+                  }}
+                />
               )}
               {tab === "connection" && !demo && client && (
                 <MaintenancePanel
@@ -1246,7 +1335,10 @@ function DrevosApp() {
         visible={!!confirmation}
         transparent
         animationType="fade"
-        onRequestClose={() => setConfirmation(null)}
+        onRequestClose={() => {
+          confirmation?.cancel?.();
+          setConfirmation(null);
+        }}
       >
         <View style={s.modalShade}>
           <View style={s.modal} accessibilityViewIsModal>
@@ -1261,7 +1353,13 @@ function DrevosApp() {
             >
               {t.confirm}
             </Action>
-            <Action subtle onPress={() => setConfirmation(null)}>
+            <Action
+              subtle
+              onPress={() => {
+                confirmation?.cancel?.();
+                setConfirmation(null);
+              }}
+            >
               {t.cancel}
             </Action>
           </View>

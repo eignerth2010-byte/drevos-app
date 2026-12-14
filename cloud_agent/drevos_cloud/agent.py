@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -25,7 +26,7 @@ class LocalGateway:
         self.token = config["gateway_token"]
 
     def request(self, resource, payload=None):
-        if resource not in ("info", "state", "command", "maintenance") or (resource == "command" and payload is None) or (resource in ("info", "state") and payload is not None):
+        if resource not in ("info", "state", "command", "maintenance", "thermal") or (resource == "command" and payload is None) or (resource in ("info", "state") and payload is not None):
             raise ValueError("Invalid gateway request")
         request = urllib.request.Request(self.url + "/api/v1/" + resource,
             data=json.dumps(payload).encode() if payload is not None else None,
@@ -47,6 +48,15 @@ class Agent:
         self.gateway = gateway or LocalGateway(config)
         self.tickets = Tickets()
         self.lock = asyncio.Lock()
+        self.thermal_confirmations = {}
+        self.thermal_authorizations = {}
+
+    def _prune_thermal(self):
+        now = time.monotonic()
+        self.thermal_confirmations = {key: value for key, value in self.thermal_confirmations.items()
+                                      if value[1] > now}
+        self.thermal_authorizations = {key: value for key, value in self.thermal_authorizations.items()
+                                      if value[1] > now}
 
     async def handle(self, message):
         if not isinstance(message, dict):
@@ -55,7 +65,7 @@ class Agent:
         try:
             self.tickets.check_request(message)
             kind = message.get("type")
-            if kind == "read" and message.get("resource") in ("info", "state", "maintenance"):
+            if kind == "read" and message.get("resource") in ("info", "state", "maintenance", "thermal"):
                 if self.lock.locked():
                     raise PermissionError("Busy")
                 async with self.lock:
@@ -68,6 +78,12 @@ class Agent:
                 if self.lock.locked():
                     raise PermissionError("Busy")
                 command = self.tickets.consume(message)
+                self._prune_thermal()
+                if "thermalAuthorization" in command:
+                    owner = self.thermal_authorizations.get(command["thermalAuthorization"])
+                    if not owner or owner[0] != message["client"]:
+                        raise PermissionError("Thermal authorization belongs to another client or expired")
+                    self.thermal_authorizations.pop(command["thermalAuthorization"])
                 async with self.lock:
                     result = await asyncio.to_thread(self.gateway.request, "command", command)
             elif kind == "maintenance-prepare":
@@ -76,6 +92,33 @@ class Agent:
                 payload = self.tickets.consume_maintenance(message)
                 # The owner control socket has its own bounds and does not queue behind PLC writes.
                 result = await asyncio.to_thread(self.gateway.request, "maintenance", payload)
+            elif kind == "thermal-prepare":
+                result = self.tickets.prepare_thermal(message)
+            elif kind == "thermal-execute":
+                if self.lock.locked():
+                    raise PermissionError("Busy")
+                payload = self.tickets.consume_thermal(message)
+                self._prune_thermal()
+                if payload.get("action") == "confirm":
+                    token = payload.get("ticket")
+                    if not isinstance(token, str):
+                        raise ValueError("Invalid thermal confirmation")
+                    owner = self.thermal_confirmations.get(token)
+                    if not owner or owner[0] != message["client"]:
+                        raise PermissionError("Thermal confirmation belongs to another client or expired")
+                    if payload.get("stage") == 2:
+                        self.thermal_confirmations.pop(token)
+                async with self.lock:
+                    result = await asyncio.to_thread(self.gateway.request, "thermal", payload)
+                if payload.get("action") == "mode":
+                    self.thermal_confirmations.clear()
+                    self.thermal_authorizations.clear()
+                elif payload.get("action") == "prepare" and isinstance(result.get("ticket"), str):
+                    if len(self.thermal_confirmations) >= 16:
+                        raise PermissionError("Too many thermal confirmations")
+                    self.thermal_confirmations[result["ticket"]] = (message["client"], time.monotonic() + 120)
+                elif payload.get("action") == "confirm" and isinstance(result.get("authorization"), str):
+                    self.thermal_authorizations[result["authorization"]] = (message["client"], time.monotonic() + 15)
             else:
                 raise ValueError("Invalid request")
             return {**identity, "ok": True, "result": result}
@@ -128,6 +171,8 @@ class Agent:
                     raise ValueError('Local gateway update or profile verification required')
                 async with connect(uri, open_timeout=15, close_timeout=3, ping_interval=20, ping_timeout=15, max_size=32768, max_queue=1, proxy=None) as socket:
                     self.tickets = Tickets()  # Reconnect invalidates every earlier command ticket.
+                    self.thermal_confirmations.clear()
+                    self.thermal_authorizations.clear()
                     await socket.send(json.dumps({"type": "hello", "role": "device", "auth": self.config["auth"]}))
                     delay = 1
                     await self.serve_socket(socket)

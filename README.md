@@ -1,5 +1,7 @@
 # Drevos App
 
+**Erweiterter Temperaturmodus:** Standard bleibt 120 °C. Bis 150 °C nur für entsprechend ausgerüstete Smart 20/30/50 mit erfüllten Herstellerbedingungen und hitzebeständiger Ersatz-Türdichtung. [Voraussetzungen und Bestätigungen](docs/EXTENDED-TEMPERATURE.de.md).
+
 **Remote maintenance and D300–D319 verification (0.7.0 / Pi 0.2.0):** [Simple setup and update guide](docs/MAINTENANCE.en.md). Owner-activated temporary full access, no extra account or VPN.
 
 

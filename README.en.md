@@ -1,5 +1,7 @@
 # Drevos app – English guide
 
+**Extended temperature mode:** Standard stays at 120 °C. Up to 150 °C only for suitably equipped Smart 20/30/50 ovens meeting the manufacturer conditions with a heat-resistant replacement door seal. [Requirements and confirmations](docs/EXTENDED-TEMPERATURE.en.md).
+
 **Remote maintenance and D300–D319 verification (0.7.0 / Pi 0.2.0):** [Simple setup and update guide](docs/MAINTENANCE.en.md). Owner-activated temporary full access, no extra account or VPN.
 
 

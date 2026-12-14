@@ -18,6 +18,7 @@ from .controls import apply_command, read_controls, SWITCHES, NUMBERS
 from .protocol import read_bytes, read_temperature_block
 from .verification import validate_mapping
 from .maintenance import request as maintenance_request
+from .thermal import ThermalMode
 
 LOG = logging.getLogger(__name__)
 PROFILE = "drevos_fx3u_v1"
@@ -39,6 +40,7 @@ class Gateway:
         self.cached = None
         self.cached_at = 0
         self.shutting_down = False
+        self.thermal_mode = ThermalMode(config["id"])
         self.temperature_registers = validate_mapping(config.get("temperature_registers", {"chamber": 311, "core": 312}))
 
     def info(self):
@@ -46,7 +48,7 @@ class Gateway:
                 "version": __version__, "api_version": 1, "profile": PROFILE,
                 "controls_enabled": self.config.get("allow_control") is True,
                 "temperature_registers": self.temperature_registers.copy(),
-                "diagnostics_version": 1}
+                "diagnostics_version": 1, "thermal_version": 1}
 
     def _read(self):
         try:
@@ -69,23 +71,39 @@ class Gateway:
                                                and not values["automatik"]
                                                and not values["fahrenheit"])
             values.pop("M15", None)
+            values.update(self.thermal_mode.state_fields())
             self.cached, self.cached_at = values, time.monotonic()
             return values.copy()
         except (OSError, ValueError, RuntimeError, serial.SerialException):
             if self.port is not None:
                 self.port.close()
                 self.port = None
-            self.cached = {"available": False, "controls_available": False}
+            self.cached = {"available": False, "controls_available": False, **self.thermal_mode.state_fields()}
+            self.thermal_mode.clear_tickets()
             self.cached_at = time.monotonic()
             return self.cached.copy()
 
     def state(self):
         with self.lock:
             if self.shutting_down:
-                return {"available": False, "controls_available": False}
+                return {"available": False, "controls_available": False, **self.thermal_mode.state_fields()}
             if self.cached is not None and time.monotonic() - self.cached_at < 1:
-                return self.cached.copy()
-            return self._read()
+                return {**self.cached, **self.thermal_mode.state_fields()}
+            return {**self._read(), **self.thermal_mode.state_fields()}
+
+    def thermal(self, payload=None):
+        if not self.lock.acquire(blocking=False):
+            raise PermissionError("Gateway busy; refresh before trying again")
+        try:
+            if self.shutting_down:
+                raise PermissionError("Gateway shutting down")
+            if payload is None:
+                return self.thermal_mode.status()
+            result = self.thermal_mode.request(payload, self._read())
+            self.cached = None
+            return result
+        finally:
+            self.lock.release()
 
     def temperature_snapshot(self):
         if not self.lock.acquire(blocking=False):
@@ -120,7 +138,7 @@ class Gateway:
         finally:
             self.lock.release()
 
-    def command(self, name, value):
+    def command(self, name, value, thermal_authorization=None):
         if name not in {*SWITCHES, *NUMBERS, "timer_reset", "shutdown"}:
             raise ValueError("Unknown command")
         # A busy serial actor refuses writes immediately; it never queues them.
@@ -134,6 +152,7 @@ class Gateway:
                 raise ConnectionError("PLC unavailable")
             if not state["controls_available"]:
                 raise PermissionError("Controls disabled or automatic/Fahrenheit mode active")
+            chamber_max = self.thermal_mode.authorize(name, value, thermal_authorization, state)
             if name == "shutdown":
                 if value != "SHUTDOWN":
                     raise ValueError("Invalid shutdown payload")
@@ -141,15 +160,19 @@ class Gateway:
                     raise PermissionError("Stop heat, smoke and timer before shutting down the Pi")
                 Path("/run/drevos-native/shutdown.request").touch(exist_ok=False)
                 self.shutting_down = True
-                return {"available": False, "controls_available": False}
+                return {"available": False, "controls_available": False, **self.thermal_mode.state_fields()}
             if not isinstance(value, str) or len(value) > 16:
                 raise ValueError("Invalid command value")
             try:
-                apply_command(self.port, name, value)
+                if chamber_max == 150:
+                    apply_command(self.port, name, value, chamber_max=150, expected_thermal_state=state)
+                else:
+                    apply_command(self.port, name, value)
                 # Re-read instead of exposing optimistic control states.
                 self.cached = None
                 return self._read()
             except (OSError, RuntimeError, serial.SerialException):
+                self.thermal_mode.clear_tickets()
                 if self.port is not None:
                     self.port.close()
                     self.port = None
@@ -215,6 +238,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, gateway.info())
         elif self.path == "/api/v1/state":
             self.reply(200, gateway.state())
+        elif self.path == "/api/v1/thermal":
+            try:
+                self.reply(200, gateway.thermal())
+            except PermissionError as error:
+                self.reply(409, {"error": str(error)})
         elif self.path == "/api/v1/diagnostics/registers":
             try:
                 self.reply(200, gateway.temperature_snapshot())
@@ -232,6 +260,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.authorized():
+            return
+        if self.path == "/api/v1/thermal":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 1024 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("Invalid body")
+                payload = json.loads(self.rfile.read(length))
+                self.reply(200, self.server.gateway.thermal(payload))
+            except PermissionError as error:
+                self.reply(409, {"error": str(error)})
+            except (ValueError, KeyError, TypeError):
+                self.reply(400, {"error": "invalid_thermal_request"})
+            except (ConnectionError, OSError):
+                self.reply(503, {"error": "thermal_state_unavailable"})
             return
         if self.path == "/api/v1/diagnostics/temperature-mapping":
             try:
@@ -267,9 +309,14 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 256 or self.headers.get_content_type() != "application/json":
                 raise ValueError("Invalid body")
             payload = json.loads(self.rfile.read(length))
-            if not isinstance(payload, dict) or set(payload) != {"name", "value"}:
+            if (not isinstance(payload, dict)
+                    or set(payload) not in ({"name", "value"}, {"name", "value", "thermalAuthorization"})):
                 raise ValueError("Invalid payload")
-            result = self.server.gateway.command(payload["name"], payload["value"])
+            if "thermalAuthorization" in payload:
+                ThermalMode._token(payload["thermalAuthorization"])
+                result = self.server.gateway.command(payload["name"], payload["value"], payload["thermalAuthorization"])
+            else:
+                result = self.server.gateway.command(payload["name"], payload["value"])
             self.reply(200, result)
         except PermissionError as error:
             self.reply(409, {"error": str(error)})
