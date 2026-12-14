@@ -56,6 +56,7 @@ export class RuleError extends Error {
       | "heatSmokeOff"
       | "timerOff"
       | "busy"
+      | "cancelled"
       | "uncertain",
   ) {
     super(code);
@@ -109,13 +110,51 @@ export function available(entity?: Reading): boolean {
     (entity.entity_id.startsWith("button.") || entity.state !== "unknown")
   );
 }
-export function parseNumber(text: string, key: NumberKey): number {
+export function extendedMode(device?: Device): boolean {
+  const a = device?.entities.kammertemperatur_soll?.attributes;
+  return (
+    a?.drevos_thermal_mode === "extended" &&
+    a?.max === 150 &&
+    typeof a?.drevos_thermal_revision === "string" &&
+    a.drevos_thermal_revision.length > 0
+  );
+}
+export function thermalRevision(device?: Device): string | undefined {
+  const revision =
+    device?.entities.kammertemperatur_soll?.attributes.drevos_thermal_revision;
+  return typeof revision === "string" && revision ? revision : undefined;
+}
+export function numberMaximum(key: NumberKey, entity?: Reading): number {
+  const a = entity?.attributes;
+  return key === "kammertemperatur_soll" &&
+    a?.drevos_thermal_mode === "extended" &&
+    a.max === 150 &&
+    typeof a.drevos_thermal_revision === "string" &&
+    a.drevos_thermal_revision.length > 0
+    ? 150
+    : NUMBERS[key].max;
+}
+export function needsThermalConfirmation(
+  device: Device,
+  command: Command,
+): boolean {
+  return (
+    extendedMode(device) &&
+    (command.key === "kammertemperatur_soll" ||
+      (command.key === "heizelement" && command.value === true))
+  );
+}
+export function parseNumber(
+  text: string,
+  key: NumberKey,
+  entity?: Reading,
+): number {
   if (!/^\d+$/.test(text.trim())) throw new RuleError("invalid");
   const value = Number(text);
   if (
     !Number.isSafeInteger(value) ||
     value < NUMBERS[key].min ||
-    value > NUMBERS[key].max
+    value > numberMaximum(key, entity)
   )
     throw new RuleError("invalid");
   return value;
@@ -134,7 +173,7 @@ export function commandFor(device: Device, command: Command) {
     if (
       !Number.isInteger(value) ||
       value < NUMBERS[key].min ||
-      value > NUMBERS[key].max
+      value > numberMaximum(key, entity)
     )
       throw new RuleError("invalid");
     const min = Number(entity.attributes.min),

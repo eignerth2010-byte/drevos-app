@@ -240,7 +240,12 @@ export class CloudTransport {
     const signal = init.signal ?? undefined;
     if (
       method === "GET" &&
-      ["/api/v1/info", "/api/v1/state", "/api/v1/maintenance"].includes(path)
+      [
+        "/api/v1/info",
+        "/api/v1/state",
+        "/api/v1/maintenance",
+        "/api/v1/thermal",
+      ].includes(path)
     )
       result = await this.rpc(
         { type: "read", resource: path.split("/").pop() },
@@ -255,6 +260,18 @@ export class CloudTransport {
         throw new ConnectionError("server");
       result = await this.rpc(
         { type: "maintenance-execute", ticket: prepared.ticket },
+        signal,
+      );
+    } else if (method === "POST" && path === "/api/v1/thermal") {
+      const prepared = await this.rpc(
+        { type: "thermal-prepare", payload: JSON.parse(String(init.body)) },
+        signal,
+      );
+      if (typeof prepared?.ticket !== "string")
+        throw new ConnectionError("server");
+      if (signal?.aborted) throw new ConnectionError("network");
+      result = await this.rpc(
+        { type: "thermal-execute", ticket: prepared.ticket },
         signal,
       );
     } else if (method === "POST" && path === "/api/v1/command") {

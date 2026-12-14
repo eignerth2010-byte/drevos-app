@@ -1,6 +1,7 @@
 import { APP_VERSION } from "./project";
 
 export const de = {
+  extendedActive: "Erweiterter Modus · Kammer bis 150 °C",
   webVersion: `Drevos ${APP_VERSION} · Web-App`,
   about: "Info",
   recipes: "Rezepte",
@@ -115,6 +116,7 @@ export const de = {
   version: `Drevos ${APP_VERSION} · Eigenständige App`,
   lastRead: "Letzte Aktualisierung",
   errors: {
+    cancelled: "Abgebrochen. Es wurde kein Befehl übertragen.",
     profile: "Diese Ofensteuerung oder Gateway-Version wird nicht unterstützt.",
     identity: "Die Verbindung gehört zu einem anderen Ofen. Bitte neu koppeln.",
     url: "Bitte eine gültige Pi-Adresse verwenden.",
@@ -136,6 +138,7 @@ export const de = {
   },
 };
 export const en: typeof de = {
+  extendedActive: "Extended mode · chamber up to 150 °C",
   webVersion: `Drevos ${APP_VERSION} · Web app`,
   about: "Info",
   recipes: "Recipes",
@@ -246,6 +249,7 @@ export const en: typeof de = {
   version: `Drevos ${APP_VERSION} · Standalone app`,
   lastRead: "Last update",
   errors: {
+    cancelled: "Cancelled. No command was sent.",
     profile: "This controller profile or gateway version is not supported.",
     identity: "This connection belongs to a different oven. Please pair again.",
     url: "Use a valid Pi base address.",
