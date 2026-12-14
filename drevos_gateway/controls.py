@@ -51,8 +51,14 @@ def _write_bit(port, number, enabled):
     body=(b'7' if enabled else b'8')+struct.pack('<H',0x0800+number).hex().upper().encode()+b'\x03'
     return _send(port,body)
 
-def _write_word(port, register, raw):
-    maximum={500:1200,504:1150,505:100,508:9999}.get(register)
+def _chamber_maximum(chamber_max):
+    if type(chamber_max) is not int or chamber_max not in (120, 150):
+        raise ValueError('Unsupported chamber permission range')
+    return chamber_max
+
+
+def _write_word(port, register, raw, *, chamber_max=120):
+    maximum={500:_chamber_maximum(chamber_max)*10,504:1150,505:100,508:9999}.get(register)
     minimum=1 if register==508 else 0
     if maximum is None or type(raw) is not int or not minimum<=raw<=maximum or (register in (500,504) and raw%10):
         raise ValueError('Numeric register or value not permitted')
@@ -77,13 +83,22 @@ def _manual_state(port):
         raise PermissionError('Manual control requires verified Celsius mode')
     return state
 
-def set_switch(port,name,enabled):
+def _check_thermal_state(state, expected):
+    if expected is not None:
+        keys = ('kammertemperatur_soll_raw', 'heizung_freigabe', 'automatik', 'fahrenheit')
+        if any(state.get(key) != expected.get(key) for key in keys):
+            raise PermissionError('Thermal control state changed; confirm the command again')
+
+
+def set_switch(port,name,enabled,*,chamber_max=120,expected_thermal_state=None):
+    chamber_max = _chamber_maximum(chamber_max)
     if name not in SWITCHES or type(enabled) is not bool:
         raise ValueError('Unknown control or non-boolean switch value')
     before=_manual_state(port)
+    _check_thermal_state(before, expected_thermal_state)
     bit,key=SWITCHES[name]
     if before[key] is enabled: return before
-    if enabled and name=='heizelement' and not 0<before['kammertemperatur_soll_raw']<=1200:
+    if enabled and name=='heizelement' and not 0<before['kammertemperatur_soll_raw']<=chamber_max*10:
         raise PermissionError('Set a valid chamber target before enabling heat')
     if enabled and name=='rauchbetrieb' and not 0<before['rauch_soll']<=100:
         raise PermissionError('Set a valid smoke level before starting smoke/ignition')
@@ -99,28 +114,33 @@ def set_switch(port,name,enabled):
         raise RuntimeError('Control request was not confirmed by readback')
     return after
 
-def parse_number(name,payload):
+def parse_number(name,payload,*,chamber_max=120):
+    chamber_max = _chamber_maximum(chamber_max)
     if name not in NUMBERS: raise ValueError('Unknown numeric control')
     try: value=Decimal(payload)
     except (InvalidOperation,ValueError,TypeError): raise ValueError('Invalid numeric payload')
     minimum=1 if name=='timer_dauer' else 0
-    if not value.is_finite() or value!=value.to_integral_value() or not minimum<=value<=NUMBERS[name][1]:
+    maximum = chamber_max if name=='kammertemperatur_soll' else NUMBERS[name][1]
+    if not value.is_finite() or value!=value.to_integral_value() or not minimum<=value<=maximum:
         raise ValueError('Target outside permitted whole-number range')
     return int(value)
 
-def set_number(port,name,value):
+def set_number(port,name,value,*,chamber_max=120,expected_thermal_state=None):
+    chamber_max = _chamber_maximum(chamber_max)
     minimum=1 if name=='timer_dauer' else 0
-    if name not in NUMBERS or type(value) is not int or not minimum<=value<=NUMBERS[name][1]:
+    maximum = chamber_max if name=='kammertemperatur_soll' else NUMBERS.get(name,(0,0))[1]
+    if name not in NUMBERS or type(value) is not int or not minimum<=value<=maximum:
         raise ValueError('Unknown control or invalid numeric target')
     register,maximum,scale,key=NUMBERS[name]
     before=_manual_state(port)
+    _check_thermal_state(before, expected_thermal_state)
     # Zero explicitly stops the associated function before clearing its setpoint.
     if value==0 and name=='kammertemperatur_soll' and before['heizung_freigabe']:
         set_switch(port,'heizelement',False)
     if value==0 and name=='rauch_soll' and before['rauch_freigabe']:
         set_switch(port,'rauchbetrieb',False)
     if before[key]==value*scale: return read_controls(port)
-    _write_word(port,register,value*scale)
+    _write_word(port,register,value*scale,chamber_max=chamber_max)
     after=read_controls(port)
     if after[key]!=value*scale:
         raise RuntimeError('Setpoint was not confirmed by readback')
@@ -137,14 +157,15 @@ def reset_timer(port):
     if after['timer_verstrichen_s']!=0: raise RuntimeError('Timer reset not confirmed')
     return after
 
-def apply_command(port,name,payload):
+def apply_command(port,name,payload,*,chamber_max=120,expected_thermal_state=None):
+    chamber_max = _chamber_maximum(chamber_max)
     if name=='timer_reset':
         if payload!='RESET': raise ValueError('Invalid timer reset payload')
         return reset_timer(port)
     if name in SWITCHES:
         if payload not in ('ON','OFF'): raise ValueError('Invalid switch payload')
-        return set_switch(port,name,payload=='ON')
+        return set_switch(port,name,payload=='ON',chamber_max=chamber_max,expected_thermal_state=expected_thermal_state)
     if name in NUMBERS:
-        return set_number(port,name,parse_number(name,payload))
+        return set_number(port,name,parse_number(name,payload,chamber_max=chamber_max),chamber_max=chamber_max,expected_thermal_state=expected_thermal_state)
     raise ValueError('Unknown command topic')
 
