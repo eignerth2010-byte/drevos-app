@@ -91,7 +91,8 @@ class GatewayTests(unittest.TestCase):
         self.gateway.port=Mock()
         self.gateway.cached={**self.base,"kammertemperatur":99}
         with patch.object(server,"read_bytes",side_effect=RuntimeError):
-            self.assertEqual(self.gateway._read(),{"available":False,"controls_available":False})
+            self.assertEqual(self.gateway._read(),{"available":False,"controls_available":False,
+                                                 **self.gateway.thermal_mode.state_fields()})
             self.assertIsNone(self.gateway.port)
 
 
